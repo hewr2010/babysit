@@ -39,7 +39,7 @@ async function run() {
   const share = await importSource('../src/utils/share.js')
   const [shareRoute, shareQuery] = share.mediaSharePath({ name: '照片 1#.jpg', date: '2026-11-08' }).split('?')
   const shareParams = new URLSearchParams(shareQuery)
-  assert.equal(shareRoute, '/pages/viewer/viewer')
+  assert.equal(shareRoute, '/pages/index/index')
   assert.equal(shareParams.get('media'), '照片 1#.jpg')
   assert.equal(shareParams.get('year'), '2026')
   assert.equal(shareParams.get('month'), '11')

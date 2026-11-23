@@ -118,15 +118,13 @@ async function main() {
       assert.equal(await page.$('.load-error'), null)
     })
 
-    testCase('SHARE-03', '退出原生播放器直接回首页，不显示分享启动页', async () => {
+    testCase('SHARE-03', '分享播放器始终由首页承载，关闭后无需恢复生命周期', async () => {
       await stubPreview()
-      await openShare(items[1].name)
+      const page = await openShare(items[1].name)
       await waitFor(async () => (await previewCalls()).length === 1, 'preview opened')
-      await miniProgram.navigateTo('/pages/index/index')
-      await waitFor(async () => (await miniProgram.currentPage()).path === 'pages/index/index', 'launcher hidden')
-      await miniProgram.evaluate(() => wx.navigateBack())
-      await waitFor(async () => (await miniProgram.currentPage()).path === 'pages/index/index', 'home after native preview closes')
-      assert.equal((await miniProgram.currentPage()).path, 'pages/index/index')
+      assert.equal(page.path, 'pages/index/index')
+      assert.ok(await page.$('.home-content'))
+      assert.equal(await page.$('.native-preview-launch'), null)
     })
 
     testCase('SHARE-04', '冷媒体分享自动触发恢复并重试，不要求用户理解错误后手点', async () => {
@@ -140,13 +138,18 @@ async function main() {
       items[2].preview_ready = true
     })
 
-    testCase('SHARE-05', '失效分享显示可理解错误，返回首页可用', async () => {
+    testCase('SHARE-05', '失效分享在首页显示可理解错误', async () => {
       await stubPreview()
+      await miniProgram.evaluate(() => {
+        wx.__shareErrorModals = []
+        wx.showModal = options => wx.__shareErrorModals.push(options)
+      })
       const page = await openShare('不存在.jpg')
-      await waitFor(async () => !!(await page.$('.load-error')), 'missing share error')
-      assert.match(await (await page.$('.load-error')).text(), /不存在|尚未同步/)
-      await (await page.$('.secondary-button')).tap()
-      await waitFor(async () => (await miniProgram.currentPage()).path === 'pages/index/index', 'missing share home')
+      await waitFor(async () => (await miniProgram.evaluate(() => wx.__shareErrorModals.length)) === 1, 'missing share error')
+      const modals = await miniProgram.evaluate(() => wx.__shareErrorModals)
+      assert.match(modals[0].content, /不存在|尚未同步/)
+      assert.equal(page.path, 'pages/index/index')
+      assert.ok(await page.$('.home-content'))
     })
 
     testCase('HOME-01', '热照片宫格点击使用原生预览且索引正确', async () => {
@@ -424,7 +427,7 @@ async function main() {
       await (await authPage.$('.auth-input')).input('何与青')
       await (await authPage.$('.auth-button')).tap()
       await waitFor(async () => (await previewCalls()).length === 1, 'auth return preview')
-      assert.equal((await miniProgram.currentPage()).path, 'pages/viewer/viewer')
+      assert.equal((await miniProgram.currentPage()).path, 'pages/index/index')
       assert.equal((await previewCalls())[0].current, 1)
     })
 

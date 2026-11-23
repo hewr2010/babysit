@@ -45,12 +45,15 @@ async function main() {
     })
     console.log('Opening real home data')
     await waitFor()
+    console.log('Home wait completed')
     await screenshot(miniProgram, '02-home')
 
     await miniProgram.evaluate(() => wx.pageScrollTo({ selector: '#album-section', duration: 250 }))
+    console.log('Album scroll completed')
     await sleep(800)
     await screenshot(miniProgram, '03-album-tab')
 
+    console.log('Reading album state')
     const mediaItems = await miniProgram.evaluate(() => {
       const groups = getApp()?.$vm?.$pinia?.state?.value?.app?.albumByDate || {}
       return Object.keys(groups).sort().reverse().flatMap(date => {
@@ -64,14 +67,14 @@ async function main() {
 
     async function openShared(item, screenshotName) {
       const [year, month] = item.date.split('-')
-      const path = `/pages/viewer/viewer?media=${encodeURIComponent(item.name)}&year=${year}&month=${Number(month)}`
-      await miniProgram.evaluate(path => wx.navigateTo({ url: path }), path)
+      const path = `/pages/index/index?media=${encodeURIComponent(item.name)}&year=${year}&month=${Number(month)}`
+      await miniProgram.callWxMethod('reLaunch', { url: path })
       await waitFor()
-      assert.equal((await miniProgram.currentPage()).path, 'pages/viewer/viewer')
-      assert.equal(await (await miniProgram.currentPage()).$('.load-error'), null)
       await screenshot(miniProgram, screenshotName)
       await miniProgram.evaluate(() => wx.navigateBack())
       await sleep(800)
+      assert.equal((await miniProgram.currentPage()).path, 'pages/index/index')
+      assert.equal(await (await miniProgram.currentPage()).$('.load-error'), null)
     }
 
     await openShared(photo, '04-photo')

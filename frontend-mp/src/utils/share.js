@@ -12,5 +12,5 @@ export function mediaSharePath(item) {
   if (/^\d{4}$/.test(year || '') && /^\d{2}$/.test(month || '')) {
     query.push(`year=${year}`, `month=${Number(month)}`)
   }
-  return `/pages/viewer/viewer?${query.join('&')}`
+  return `/pages/index/index?${query.join('&')}`
 }

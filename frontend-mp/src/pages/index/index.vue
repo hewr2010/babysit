@@ -19,7 +19,7 @@
 
 <script setup>
 import { ref, watch } from 'vue'
-import { onLoad, onShareAppMessage, onUnload } from '@dcloudio/uni-app'
+import { onLoad, onReady, onShareAppMessage, onUnload } from '@dcloudio/uni-app'
 import AlbumSection from '@/components/AlbumSection.vue'
 import AppHeader from '@/components/AppHeader.vue'
 import BabyEditor from '@/components/BabyEditor.vue'
@@ -31,7 +31,7 @@ import { useAppStore } from '@/stores/app'
 import { createMediaPreview } from '@/services/mediaPreview'
 import { previewUrl, thumbUrl } from '@/services/media'
 import { requireAuth } from '@/services/auth'
-import { mediaSharePath } from '@/utils/share'
+import { decodeMediaName, mediaSharePath } from '@/utils/share'
 
 const store = useAppStore()
 const loading = ref(true)
@@ -42,6 +42,8 @@ const growthType = ref('height')
 const currentTab = ref('growth')
 const sharedMedia = ref(null)
 let previewLoading = false
+let pageReady = false
+let sharedLaunch = null
 
 const preview = createMediaPreview({
   getMedia: () => store.media,
@@ -76,8 +78,14 @@ onShareAppMessage(() => {
   }
 })
 
-onLoad(() => {
+onLoad(options => {
+  sharedLaunch = options || null
   if (requireAuth()) initialize()
+})
+
+onReady(() => {
+  pageReady = true
+  openSharedWhenReady()
 })
 
 onUnload(() => {
@@ -115,6 +123,39 @@ async function initialize() {
     loadError.value = error.message || '数据加载失败'
   } finally {
     loading.value = false
+    if (!loadError.value) openSharedWhenReady()
+  }
+}
+
+async function openSharedWhenReady() {
+  if (!pageReady || !sharedLaunch || loading.value || loadError.value) return
+  const launch = sharedLaunch
+  sharedLaunch = null
+  try {
+    let index = -1
+    if (launch.media) {
+      const mediaName = decodeMediaName(launch.media)
+      const year = Number(launch.year)
+      const month = Number(launch.month)
+      const hasMonth = Number.isInteger(year) && Number.isInteger(month) && month >= 1 && month <= 12
+      const monthChanged = hasMonth && store.selectedMonthKey !== `${year}-${String(month).padStart(2, '0')}`
+      if (monthChanged) await store.loadAlbum({ year, month })
+      index = store.media.findIndex(item => item.name === mediaName)
+      if (index < 0) {
+        uni.showModal({ title: '无法打开分享', content: '分享的内容不存在或尚未同步', showCancel: false })
+        return
+      }
+    } else if (launch.index !== undefined) {
+      const parsed = Number.parseInt(launch.index, 10)
+      index = Number.isInteger(parsed) && parsed >= 0 && parsed < store.media.length ? parsed : -1
+      if (index < 0) {
+        uni.showModal({ title: '无法打开媒体', content: '没有可预览的媒体', showCancel: false })
+        return
+      }
+    } else return
+    openMedia(index)
+  } catch (error) {
+    uni.showModal({ title: '无法打开分享', content: error.message || '媒体加载失败', showCancel: false })
   }
 }
 
